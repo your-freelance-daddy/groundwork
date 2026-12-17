@@ -260,11 +260,11 @@ a.tab:not([href]){pointer-events:none}
 </footer>
 <script>
 // Name, links and optional visit statistics.
-// analyticsId: Google Analytics measurement ID. Loaded ONLY after a visitor says yes. Leave "" to switch statistics off.
+// analyticsId: Google Tag Manager container ID (GTM-…) or GA4 measurement ID (G-…). Loaded ONLY after a visitor says yes. Leave "" to switch statistics off.
 const CONFIG = {
   appName: "Groundwork",
   links: { ekolitika: "https://ekolitika.framer.website/", num: "https://num.hr/" }, // http(s) only
-  analyticsId: "G-EGC0PH3C5E"
+  analyticsId: "GTM-MZNL43KZ"
 };
 
 </script>
@@ -1558,23 +1558,31 @@ const VIEWS = ['home', 'ground', 'prepare', 'read', 'loop', 'review', 'export', 
 /* ---------- optional visit statistics (Google Analytics, only after consent) ---------- */
 const CKEY = 'groundwork.consent';
 const GA = { id: (CONFIG.analyticsId || '').trim(), loaded: false };
-const gaPossible = () => /^G-[A-Z0-9]{6,14}$/.test(GA.id) && /^https?:$/.test(location.protocol);
+const gaIsGtm = () => /^GTM-/.test(GA.id);
+const gaPossible = () => /^(G|GTM)-[A-Z0-9]{6,14}$/.test(GA.id) && /^https?:$/.test(location.protocol);
 const gaChoice = () => store(() => localStorage.getItem(CKEY));
 function gaLoad() {
   if (!gaPossible() || GA.loaded) return;
   GA.loaded = true; window['ga-disable-' + GA.id] = false;
   window.dataLayer = window.dataLayer || [];
   window.gtag = function () { window.dataLayer.push(arguments); };
+  if (gaIsGtm()) window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+  else window.gtag('js', new Date());
   const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(GA.id);
-  document.head.append(s); window.gtag('js', new Date());
+  document.head.append(s);
   track('step_view', { step: view });
 }
-function track(name, params) { if (GA.loaded && window.gtag && window['ga-disable-' + GA.id] !== true) window.gtag('event', name, params || {}); }
+function track(name, params) {
+  if (!GA.loaded || window['ga-disable-' + GA.id] === true) return;
+  if (gaIsGtm()) window.dataLayer.push(Object.assign({ event: name }, params || {}));
+  else if (window.gtag) window.gtag('event', name, params || {});
+}
 function setConsent(yes) {
   store(() => localStorage.setItem(CKEY, yes ? 'yes' : 'no'));
   if (yes) gaLoad(); else if (GA.id) window['ga-disable-' + GA.id] = true;
   renderConsent(); say(t(yes ? 'cons_on' : 'cons_off'));
 }
+
 function renderConsent(forceOpen) {
   const box = $('#consent'); if (!box) return;
   if (!gaPossible() || (forceOpen !== true && gaChoice())) { box.hidden = true; box.replaceChildren(); return; }
